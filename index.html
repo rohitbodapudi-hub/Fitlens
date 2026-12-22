@@ -52,8 +52,13 @@ section{border-top:4px solid #ff8a65}
 </head>
 <body>
 <div id="status" role="status"></div>
-<header><nav><a href="#home"><b>FitLens</b></a><a href="#jd">Job description</a><a href="#gaps">JD gaps</a><a href="#profile">Role profile</a><a href="#evaluate">Resumes</a></nav></header>
-<div class="page" id="p-home" style="--img:url('https://images.pexels.com/photos/3194521/pexels-photo-3194521.jpeg?auto=compress&cs=tinysrgb&w=1600')" hidden><div class="hero"><div class="wrap"><h1>Hire for what the role really needs</h1><p>Complete the JD first, then screen every resume against it.</p></div></div><main><div class="cards"><a class="card" href="#jd"><img src="https://images.pexels.com/photos/3182822/pexels-photo-3182822.jpeg?auto=compress&cs=tinysrgb&w=600" alt="" loading="lazy"><b>Add the job description</b><span>Start a new role for your client.</span></a><a class="card" href="#gaps"><img src="https://images.pexels.com/photos/5685770/pexels-photo-5685770.jpeg?auto=compress&cs=tinysrgb&w=600" alt="" loading="lazy"><b>Complete the JD</b><span>Fill the gaps with the hiring manager.</span></a><a class="card" href="#profile"><img src="https://images.pexels.com/photos/6147015/pexels-photo-6147015.jpeg?auto=compress&cs=tinysrgb&w=600" alt="" loading="lazy"><b>Confirm the profile</b><span>Set mandatory skills and weights.</span></a><a class="card" href="#evaluate"><img src="https://images.pexels.com/photos/3184319/pexels-photo-3184319.jpeg?auto=compress&cs=tinysrgb&w=600" alt="" loading="lazy"><b>Evaluate resumes</b><span>Scores, gaps and candidate questions.</span></a></div><a class="btn" href="#jd">Start a new role</a></main></div>
+<header><nav><a href="#home"><b>FitLens</b></a><a href="#jobs">Saved jobs</a><a href="#jd">Job description</a><a href="#gaps">JD gaps</a><a href="#profile">Role profile</a><a href="#evaluate">Resumes</a></nav></header>
+<div class="page" id="p-home" style="--img:url('https://images.pexels.com/photos/3194521/pexels-photo-3194521.jpeg?auto=compress&cs=tinysrgb&w=1600')" hidden><div class="hero"><div class="wrap"><h1>Hire for what the role really needs</h1><p>Complete the JD first, then screen every resume against it.</p></div></div><main><div class="cards"><a class="card" href="#jd"><img src="https://images.pexels.com/photos/3182822/pexels-photo-3182822.jpeg?auto=compress&cs=tinysrgb&w=600" alt="" loading="lazy"><b>Add the job description</b><span>Start a new role for your client.</span></a><a class="card" href="#gaps"><img src="https://images.pexels.com/photos/5685770/pexels-photo-5685770.jpeg?auto=compress&cs=tinysrgb&w=600" alt="" loading="lazy"><b>Complete the JD</b><span>Fill the gaps with the hiring manager.</span></a><a class="card" href="#profile"><img src="https://images.pexels.com/photos/6147015/pexels-photo-6147015.jpeg?auto=compress&cs=tinysrgb&w=600" alt="" loading="lazy"><b>Confirm the profile</b><span>Set mandatory skills and weights.</span></a><a class="card" href="#evaluate"><img src="https://images.pexels.com/photos/3184319/pexels-photo-3184319.jpeg?auto=compress&cs=tinysrgb&w=600" alt="" loading="lazy"><b>Evaluate resumes</b><span>Scores, gaps and candidate questions.</span></a></div><a class="btn" href="#jd">Start a new role</a> <a class="btn" href="#jobs">Open saved jobs</a></main></div>
+<div class="page" id="p-jobs" style="--img:url('https://images.pexels.com/photos/6147015/pexels-photo-6147015.jpeg?auto=compress&cs=tinysrgb&w=1600')" hidden><div class="hero"><div class="wrap"><h1>Saved jobs</h1><p>Open a job to evaluate more resumes or review earlier ones.</p></div></div><main><section>
+<input id="find" aria-label="Search jobs" placeholder="Search by job or client name">
+<button id="newJob">Create a new job</button><button class="alt" id="backup">Download backup</button><button class="alt" id="restoreBtn">Restore backup</button><input id="restore" type="file" accept=".json" hidden>
+<p class="note">Jobs are saved only in this browser on this computer. Incognito windows erase them when closed. Anyone using this browser can see them.</p>
+</section><div id="jobList"></div></main></div>
 <div class="page" id="p-jd" style="--img:url('https://images.pexels.com/photos/3182822/pexels-photo-3182822.jpeg?auto=compress&cs=tinysrgb&w=1600')" hidden><div class="hero"><div class="wrap"><h1>The job description</h1><p>Tell us about the client and the role.</p></div></div><main><section>
 <h2>Add the job description</h2>
 <div class="grid">
@@ -178,7 +183,7 @@ ${$('jd').value}`);
  const qs=d.questions;
  $('questions').innerHTML=qs.map(q=>`<label>${esc(q)}<input data-q="${esc(q)}"></label>`).join('');
  $('questions').insertAdjacentHTML('afterbegin',`<p><b>Domain found:</b> ${esc(d.domain)}</p>`);
- notes='';results=[];$('results').innerHTML='';$('profile').hidden=$('screen').hidden=true;$('intake').hidden=false;location.hash='gaps';
+ cur=null;notes='';results=[];$('results').innerHTML='';$('profile').hidden=$('screen').hidden=true;$('intake').hidden=false;location.hash='gaps';
 });
 function draw(){
  $('skills').innerHTML=skills.map((s,i)=>`<div class="skill"><input aria-label="Skill" value="${esc(s.name)}" data-i="${i}" data-k="name"><select aria-label="Priority" data-i="${i}" data-k="type"><option value="mandatory">Mandatory</option><option value="preferred" ${s.type!='mandatory'?'selected':''}>Preferred</option></select><button class="alt" aria-label="Delete skill" data-del="${i}">✕</button></div>`).join('');
@@ -203,17 +208,18 @@ run('build',async()=>{
  if(gap){gap.focus();throw Error('Answer every JD gap first. Type "No preference" where the client has no requirement.')}
  const a=[...document.querySelectorAll('[data-q]')].filter(x=>x.value).map(x=>x.dataset.q+' '+x.value).join('\n');
  const d=await ask('Build the role profile from the JD and intake answers. Mandatory only if clearly required. Return {"title":"","area":"specific functional area","notArea":"look-alike backgrounds that do not qualify","years":0,"skills":[{"name":"","type":"mandatory or preferred"}],"knockouts":[""]}\n'+client()+'\nJD:\n'+$('jd').value+'\nAnswers:\n'+a);
+ if(results.length)cur=null;
  notes=a;
  for(const k of['title','area','notArea','years'])$(k).value=d[k]??'';
  $('knock').value=(d.knockouts||[]).join('\n');
  skills=d.skills.map(s=>({...s,jd:s.type=='mandatory'?s.name:''}));
- results=[];$('results').innerHTML='';show();location.hash='profile';
+ results=[];$('results').innerHTML='';show();persist();location.hash='profile';
 });
 const F=['jd','title','area','notArea','years','knock','wS','wD','wE','cut','client','industry'];
 function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click()}
 $('save').onclick=()=>download('role.json',JSON.stringify({skills,notes,f:F.map(k=>$(k).value)}));
 $('loadBtn').onclick=()=>$('load').click();
-$('load').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());skills=d.skills;notes=d.notes||'';F.forEach((k,i)=>$(k).value=d.f[i]??'');show()}catch{say('That is not a saved role file.')}};
+$('load').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());skills=d.skills;notes=d.notes||'';F.forEach((k,i)=>$(k).value=d.f[i]??'');cur=null;results=[];render();$('intake').hidden=true;show();persist()}catch{say('That is not a saved role file.')}};
 // The score is calculated here, not by the AI, so the rules are visible and consistent.
 function score(r,sk){
  let got=0,total=0;const missing=[];
@@ -235,11 +241,11 @@ function render(){
  ${r.missing.length?'<p class="bad"><b>Missing mandatory:</b> '+esc(r.missing.join(', '))+'</p>':''}
  ${r.failed.length?'<p class="bad"><b>Deal-breakers:</b> '+esc(r.failed.join(', '))+'</p>':''}
  <div class="scroll"><table><tr><th>Skill</th><th>Status</th><th>Evidence in resume</th></tr>${r.sk.map((s,i)=>{const m=r.skills.find(x=>x.id==i)||{};return`<tr><td>${esc(s.name)} (${s.type})</td><td>${esc(m.status||'missing')}</td><td>${esc(m.evidence)}</td></tr>`}).join('')}</table></div>
- <h3>Gaps and risks</h3>${list(r.risks)}<h3>Questions to ask the candidate</h3>${list(r.questions)}<h3>Strengths</h3>${list(r.strengths)}</details>`).join('');
+ <h3>Gaps and risks</h3>${list(r.risks)}<h3>Questions to ask the candidate</h3>${list(r.questions)}<h3>Strengths</h3>${list(r.strengths)}<p class="note">Evaluated ${esc(r.on)}</p><button class="alt" data-rm="${esc(r.file)}">Delete candidate</button></details>`).join('');
 }
 run('evaluate',async()=>{
  const files=[...$('resumes').files];if(!files.length)throw Error('Choose at least one resume.');
- const sk=skills.filter(s=>s.name.trim()).map(s=>({...s}));results=[];const fail=[];
+ const sk=skills.filter(s=>s.name.trim()).map(s=>({...s}));const fail=[];
  for(const[i,f]of files.entries()){
   say(`Evaluating ${i+1} of ${files.length}: ${f.name}`);
   try{
@@ -256,7 +262,7 @@ Keep it brief: each evidence under 15 words, at most 5 strengths and 5 risks, su
 Return {"areaMatch":"same, adjacent or different","areaReason":"","years":0,"skills":[{"id":0,"status":"met, partial or missing","evidence":""}],"dealBreakers":["only clearly failed ones"],"strengths":[""],"risks":["include gaps and date inconsistencies"],"questions":[""],"summary":""}
 Resume:
 ${t}`);
-   results.push({...r,...score(r,sk),sk,file:f.name});render();
+   results=results.filter(x=>x.file!=f.name);results.push({...r,...score(r,sk),sk,file:f.name,on:new Date().toLocaleDateString()});render();persist();
   }catch(e){fail.push(f.name+': '+e.message)}
  }
  if(fail.length)throw Error('Not evaluated. '+fail.join(' | '));
@@ -275,6 +281,65 @@ addEventListener('hashchange',route);route();
 $('aiOpen').onclick=()=>$('ai').hidden=!$('ai').hidden;
 $('aiClose').onclick=()=>$('ai').hidden=true;
 $('load').addEventListener('change',()=>setTimeout(()=>{if(!$('profile').hidden)location.hash='profile'},200));
+const STORE='fitlens_jobs';
+let cur=null;
+function jobs(){try{return JSON.parse(localStorage.getItem(STORE))||[]}catch{return[]}}
+function store(a){try{localStorage.setItem(STORE,JSON.stringify(a));drawJobs();return true}catch{say('Could not save: browser storage is full or blocked. Download a backup and delete old jobs.');return false}}
+function persist(){
+ if($('profile').hidden)return;
+ const a=jobs(),old=a.find(j=>j.id==cur);
+ cur=cur||String(Date.now());
+ const job={id:cur,created:old?old.created:new Date().toLocaleDateString(),skills,notes,f:F.map(k=>$(k).value),results};
+ store([job,...a.filter(j=>j.id!=cur)]);
+}
+const val=(j,k)=>j.f[F.indexOf(k)]||'';
+function drawJobs(){
+ const q=$('find').value.toLowerCase();
+ $('jobList').innerHTML=jobs().filter(j=>(val(j,'title')+' '+val(j,'client')).toLowerCase().includes(q)).map(j=>`<section><h2>${esc(val(j,'title')||'Untitled role')}</h2>
+ <p>${esc(val(j,'client')||'Client not given')}. Created on ${esc(j.created)}</p>
+ <p><b>${j.results.length}</b> evaluated, <b>${j.results.filter(r=>r.verdict=='Match').length}</b> match, <b>${j.results.filter(r=>r.verdict=='Review manually').length}</b> to review</p>
+ <button data-open="${j.id}">Open and evaluate resumes</button><button class="alt" data-edit="${j.id}">View role profile</button><button class="alt" data-del="${j.id}">Delete job</button></section>`).join('')||'<section><p>No saved jobs to show. A job is saved when you complete the JD.</p></section>';
+}
+function openJob(id,to){
+ const j=jobs().find(x=>x.id==id);if(!j)return;
+ cur=j.id;skills=j.skills;notes=j.notes;results=j.results;
+ F.forEach((k,i)=>$(k).value=j.f[i]??'');
+ $('intake').hidden=true;$('resumes').value='';render();show();location.hash=to;
+}
+$('jobList').onclick=e=>{
+ const {open,edit,del}=e.target.dataset;
+ if(open)openJob(open,'evaluate');
+ if(edit)openJob(edit,'profile');
+ if(del&&confirm('Delete this job and all its candidate results? This cannot be undone.')){
+  store(jobs().filter(j=>j.id!=del));
+  if(del==cur){cur=null;results=[];render();$('profile').hidden=$('screen').hidden=true}
+ }
+};
+$('results').onclick=e=>{
+ const file=e.target.dataset.rm;
+ if(file&&confirm('Delete this candidate from the job?')){results=results.filter(r=>r.file!=file);render();persist()}
+};
+$('p-profile').addEventListener('change',persist);
+$('p-profile').addEventListener('click',e=>{if(e.target.dataset.del!=null||e.target.id=='add')persist()});
+$('drop').addEventListener('click',persist);
+$('find').oninput=drawJobs;
+$('newJob').onclick=()=>{
+ cur=null;skills=[];results=[];notes='';render();
+ ['jd','client','industry','title','area','notArea','years','knock'].forEach(k=>$(k).value='');
+ $('jdFile').value=$('resumes').value='';
+ $('intake').hidden=$('profile').hidden=$('screen').hidden=true;location.hash='jd';
+};
+$('backup').onclick=()=>download('fitlens-backup.json',JSON.stringify(jobs()));
+$('restoreBtn').onclick=()=>$('restore').click();
+$('restore').onchange=async e=>{
+ try{
+  const b=JSON.parse(await e.target.files[0].text());
+  if(!Array.isArray(b)||!b.every(j=>/^\d+$/.test(j.id)&&Array.isArray(j.f)&&Array.isArray(j.results)&&Array.isArray(j.skills)))throw 0;
+  if(store([...b,...jobs().filter(j=>!b.some(x=>x.id==j.id))]))say('Backup restored.');
+ }catch{say('That is not a FitLens backup file.')}
+ e.target.value='';
+};
+drawJobs();
 </script>
 </body>
 </html>
