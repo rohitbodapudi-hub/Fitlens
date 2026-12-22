@@ -64,10 +64,10 @@ dialog{border:0;border-top:5px solid var(--amber);border-radius:10px;max-width:4
 </section>
 
 <section id="intake" hidden>
-<h2>3. Intake questions</h2>
-<p class="note">Answer what you know. Blank answers are not assumed.</p>
+<h2>3. Complete the JD with the hiring manager</h2>
+<p class="note">Questions for the client or hiring manager. Answer every question to unlock resume upload. If the client has no requirement, type "No preference".</p>
 <div id="questions"></div>
-<button id="build">Build role profile</button>
+<button id="build">Complete JD and continue</button>
 </section>
 
 <section id="profile" hidden>
@@ -115,7 +115,7 @@ const P={
 for(const k in P)$('prov').add(new Option(P[k].name,k));
 const setProv=()=>{const p=P[$('prov').value];$('base').value=p.base;$('help').textContent=p.help;$('model').innerHTML=''};
 $('prov').onchange=setProv;setProv();
-let skills=[],results=[];
+let skills=[],results=[],notes='';
 const say=t=>$('status').textContent=t;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const list=a=>'<ul>'+[].concat(a||[]).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
@@ -148,14 +148,14 @@ $('jdFile').onchange=async e=>{try{$('jd').value=await read(e.target.files[0])}c
 $('bg').onchange=e=>{const f=e.target.files[0];if(f)document.querySelector('header').style.background=`linear-gradient(#0b1b31bb,#0b1b31bb),url(${URL.createObjectURL(f)}) center/cover`};
 run('analyse',async()=>{
  if(!$('jd').value.trim())throw Error('Upload or paste a JD first.');
- const d=await ask(`Read the JD and client details. Write up to 7 short intake questions, one topic each, in plain words, that a recruiter must ask before screening. Ask only about gaps or unclear points that would change who gets shortlisted: core work, must-have skills, level of ownership, and domain experience (only if the JD or client details name a domain). Do not ask what the JD already answers. Do not suggest tools, standards or industries from outside the JD. Return {"domain":"domain stated, or none stated","questions":[""]}
+ const d=await ask(`Read the JD and client details. The recruiter has NOT met any candidate yet. Write up to 8 short questions that the recruiter will put to the CLIENT or HIRING MANAGER to complete the JD before screening resumes. Every question is about what the role or employer requires. Never address a candidate: no "Do you have", "Have you", "Can you describe" or "Are you comfortable". Ask only for information missing or unclear in the JD: which skills are truly mandatory, priority between responsibilities, minimum depth or scale, whether domain or education requirements are flexible, team and ownership, employment type, budget, notice period, work authorisation, companies to target or avoid. Skip anything the JD already states, such as location. Example style: "Is experience with academic search mandatory, or is enterprise search acceptable?" Return {"domain":"domain stated, or none stated","questions":[""]}
 ${client()}
 JD:
 ${$('jd').value}`);
- const qs=[...d.questions,'Work location and mode?','Maximum notice period?','Budget range?','Work authorisation needed?','Target or off-limits companies?'];
+ const qs=d.questions;
  $('questions').innerHTML=qs.map(q=>`<label>${esc(q)}<input data-q="${esc(q)}"></label>`).join('');
  $('questions').insertAdjacentHTML('afterbegin',`<p><b>Domain found:</b> ${esc(d.domain)}</p>`);
- $('profile').hidden=$('screen').hidden=true;$('intake').hidden=false;$('intake').scrollIntoView();
+ notes='';results=[];$('results').innerHTML='';$('profile').hidden=$('screen').hidden=true;$('intake').hidden=false;$('intake').scrollIntoView();
 });
 function draw(){
  $('skills').innerHTML=skills.map((s,i)=>`<div class="skill"><input aria-label="Skill" value="${esc(s.name)}" data-i="${i}" data-k="name"><select aria-label="Priority" data-i="${i}" data-k="type"><option value="mandatory">Mandatory</option><option value="preferred" ${s.type!='mandatory'?'selected':''}>Preferred</option></select><button class="alt" aria-label="Delete skill" data-del="${i}">✕</button></div>`).join('');
@@ -176,8 +176,11 @@ $('skills').onclick=e=>{const i=e.target.dataset.del;if(i!=null)guard(skills[i],
 $('add').onclick=()=>{skills.push({name:'',type:'preferred'});draw()};
 function show(){draw();$('profile').hidden=$('screen').hidden=false}
 run('build',async()=>{
+ const gap=[...document.querySelectorAll('[data-q]')].find(x=>!x.value.trim());
+ if(gap){gap.focus();throw Error('Answer every JD gap first. Type "No preference" where the client has no requirement.')}
  const a=[...document.querySelectorAll('[data-q]')].filter(x=>x.value).map(x=>x.dataset.q+' '+x.value).join('\n');
  const d=await ask('Build the role profile from the JD and intake answers. Mandatory only if clearly required. Return {"title":"","area":"specific functional area","notArea":"look-alike backgrounds that do not qualify","years":0,"skills":[{"name":"","type":"mandatory or preferred"}],"knockouts":[""]}\n'+client()+'\nJD:\n'+$('jd').value+'\nAnswers:\n'+a);
+ notes=a;
  for(const k of['title','area','notArea','years'])$(k).value=d[k]??'';
  $('knock').value=(d.knockouts||[]).join('\n');
  skills=d.skills.map(s=>({...s,jd:s.type=='mandatory'?s.name:''}));
@@ -185,9 +188,9 @@ run('build',async()=>{
 });
 const F=['jd','title','area','notArea','years','knock','wS','wD','wE','cut','client','industry'];
 function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click()}
-$('save').onclick=()=>download('role.json',JSON.stringify({skills,f:F.map(k=>$(k).value)}));
+$('save').onclick=()=>download('role.json',JSON.stringify({skills,notes,f:F.map(k=>$(k).value)}));
 $('loadBtn').onclick=()=>$('load').click();
-$('load').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());skills=d.skills;F.forEach((k,i)=>$(k).value=d.f[i]??'');show()}catch{say('That is not a saved role file.')}};
+$('load').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());skills=d.skills;notes=d.notes||'';F.forEach((k,i)=>$(k).value=d.f[i]??'');show()}catch{say('That is not a saved role file.')}};
 // The score is calculated here, not by the AI, so the rules are visible and consistent.
 function score(r,sk){
  let got=0,total=0;const missing=[];
@@ -209,7 +212,7 @@ function render(){
  ${r.missing.length?'<p class="bad"><b>Missing mandatory:</b> '+esc(r.missing.join(', '))+'</p>':''}
  ${r.failed.length?'<p class="bad"><b>Deal-breakers:</b> '+esc(r.failed.join(', '))+'</p>':''}
  <div class="scroll"><table><tr><th>Skill</th><th>Status</th><th>Evidence in resume</th></tr>${r.sk.map((s,i)=>{const m=r.skills.find(x=>x.id==i)||{};return`<tr><td>${esc(s.name)} (${s.type})</td><td>${esc(m.status||'missing')}</td><td>${esc(m.evidence)}</td></tr>`}).join('')}</table></div>
- <h3>Strengths</h3>${list(r.strengths)}<h3>Gaps and risks</h3>${list(r.risks)}<h3>Ask on the screening call</h3>${list(r.questions)}</details>`).join('');
+ <h3>Gaps and risks</h3>${list(r.risks)}<h3>Questions to ask the candidate</h3>${list(r.questions)}<h3>Strengths</h3>${list(r.strengths)}</details>`).join('');
 }
 run('evaluate',async()=>{
  const files=[...$('resumes').files];if(!files.length)throw Error('Choose at least one resume.');
@@ -223,6 +226,9 @@ run('evaluate',async()=>{
 Role: ${$('title').value}. Area: ${$('area').value}. Does not count: ${$('notArea').value}. Minimum years: ${$('years').value}.
 Skills: ${JSON.stringify(sk.map((s,id)=>({id,name:s.name,type:s.type})))}
 Deal-breakers: ${$('knock').value}
+JD gaps confirmed by the hiring manager:
+${notes}
+"Questions" means up to 8 questions to ask this candidate to check fitment, aimed at their gaps and unproven claims.
 Return {"areaMatch":"same, adjacent or different","areaReason":"","years":0,"skills":[{"id":0,"status":"met, partial or missing","evidence":""}],"dealBreakers":["only clearly failed ones"],"strengths":[""],"risks":["include gaps and date inconsistencies"],"questions":[""],"summary":""}
 Resume:
 ${t}`);
